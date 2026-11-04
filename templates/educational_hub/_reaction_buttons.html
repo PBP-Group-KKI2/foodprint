@@ -1,5 +1,8 @@
-{# Real POST forms so they work without JS. hx-sync drops extra clicks mid-request;
-   educational_hub.js flips the button instantly and the server response confirms it. #}
+{% comment %}
+Real POST forms so they work without JS. hx-sync drops extra clicks mid-request;
+educational_hub.js flips the button instantly and the server response confirms it. 
+{% endcomment %}
+
 <div class="educational-hub__reactions" id="educational-hub-reactions-{{ article.pk }}">
   {% if user.is_authenticated %}
     <form method="post" action="{% url 'education:toggle_like' article.pk %}"
