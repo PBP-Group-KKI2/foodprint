@@ -12,14 +12,7 @@ def show_analytics(request):
     if preset_id and preset_id.isdigit() and request.user.is_authenticated:
         try:
             active_preset = DashboardPreset.objects.get(id=preset_id, user=request.user)
-            if active_preset.city:
-                base_qs = base_qs.filter(city=active_preset.city)
-            if active_preset.district:
-                base_qs = base_qs.filter(district=active_preset.district)
-            if active_preset.waste_type:
-                base_qs = base_qs.filter(waste_type=active_preset.waste_type)
-            if active_preset.severity:
-                base_qs = base_qs.filter(severity=active_preset.severity)
+            base_qs = active_preset.apply_to(base_qs)
         except DashboardPreset.DoesNotExist:
             pass
 

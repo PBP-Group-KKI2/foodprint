@@ -24,3 +24,11 @@ class DashboardPreset(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.user.username}"
+
+    def apply_to(self, reports):
+        """Narrow a WasteReport queryset down to this preset's filters."""
+        for field in ("city", "district", "waste_type", "severity"):
+            value = getattr(self, field)
+            if value:
+                reports = reports.filter(**{field: value})
+        return reports
