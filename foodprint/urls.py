@@ -24,3 +24,12 @@ urlpatterns = [
     path('tasks/', include('task_dispatch.urls')),
     path('analytics/', include('analytics.urls')),
 ]
+# REST API used by the FoodPrint mobile app.
+urlpatterns += [
+    path('api/v1/', include('main.api_urls')),
+    path('api/v1/rewards/', include('rewards.api_urls')),
+    path('api/v1/learn/', include('educational_hub.api_urls')),
+    path('api/v1/analytics/', include('analytics.api_urls')),
+    path('api/v1/tasks/', include('task_dispatch.api_urls')),
+    path('api-auth/', include('rest_framework.urls')),
+]
