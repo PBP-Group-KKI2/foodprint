@@ -1,0 +1,76 @@
+from django.db.models import Count
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.decorators import (
+    api_view, authentication_classes, permission_classes,
+)
+from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
+from rest_framework.response import Response
+
+from analytics.models import DashboardPreset
+from analytics.serializers import DashboardPresetSerializer
+from main.models import WasteReport
+
+
+def _count_by(reports, field, labels=None):
+    rows = reports.exclude(**{field: ""}).values(field).annotate(total=Count("id")).order_by("-total")
+    labels = labels or {}
+    return [{"label": labels.get(row[field], row[field]), "total": row["total"]} for row in rows]
+
+
+@api_view(["GET", "HEAD"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([AllowAny])
+def summary(request):
+    reports = WasteReport.objects.all()
+
+    preset_id = request.query_params.get("preset", "")
+    if preset_id.isdigit() and request.user.is_authenticated:
+        preset = get_object_or_404(DashboardPreset, pk=preset_id, user=request.user)
+        reports = preset.apply_to(reports)
+
+    return Response({
+        "total_reports": reports.count(),
+        "resolved_reports": reports.filter(status=WasteReport.Status.RESOLVED).count(),
+        "by_waste_type": _count_by(reports, "waste_type", dict(WasteReport.WasteType.choices)),
+        "by_severity": _count_by(reports, "severity", dict(WasteReport.Severity.choices)),
+        "by_city": _count_by(reports, "city"),
+        "by_district": _count_by(reports, "district"),
+    })
+
+
+@api_view(["GET", "HEAD", "POST"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def preset_list(request):
+    if request.method in ("GET", "HEAD"):
+        presets = DashboardPreset.objects.filter(user=request.user)
+        return Response(DashboardPresetSerializer(presets, many=True).data)
+
+    serializer = DashboardPresetSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    serializer.save(user=request.user)
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def preset_detail(request, preset_id):
+    # Other users' presets answer 404, like delete_preset on the website.
+    preset = get_object_or_404(DashboardPreset, pk=preset_id, user=request.user)
+
+    if request.method in SAFE_METHODS:
+        return Response(DashboardPresetSerializer(preset).data)
+
+    if request.method == "DELETE":
+        preset.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    serializer = DashboardPresetSerializer(
+        preset, data=request.data, partial=request.method == "PATCH",
+    )
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(serializer.data)
