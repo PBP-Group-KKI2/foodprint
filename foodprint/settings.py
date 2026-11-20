@@ -33,12 +33,18 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-1#*xon0oysi)s*%dlu#3s0i5io
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = not PRODUCTION
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "delitha-theodora-foodprint.pws.cs.ui.ac.id"]
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "10.0.2.2", "delitha-theodora-foodprint.pws.cs.ui.ac.id"]
 CSRF_TRUSTED_ORIGINS = ["https://delitha-theodora-foodprint.pws.cs.ui.ac.id"]
 
 if PRODUCTION:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# The Flutter app runs on a random localhost port when started with `flutter run -d chrome`.
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^http://localhost:\d+$",
+    r"^http://127\.0\.0\.1:\d+$",
+]
 
 
 # Application definition
@@ -54,12 +60,15 @@ INSTALLED_APPS = [
     'educational_hub',
     'task_dispatch',
     'analytics',
+    'rest_framework',
+    'corsheaders',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
