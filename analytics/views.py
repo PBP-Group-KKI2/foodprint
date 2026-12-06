@@ -87,6 +87,19 @@ def save_preset(request):
         )
     return redirect('analytics:show_analytics')
 
+def update_preset(request, preset_id):
+    if request.method == "POST" and request.user.is_authenticated:
+        preset = get_object_or_404(DashboardPreset, id=preset_id, user=request.user)
+        name = request.POST.get('name', '').strip()
+        if name:
+            preset.name = name
+        preset.city = request.POST.get('city', '')
+        preset.district = request.POST.get('district', '')
+        preset.waste_type = request.POST.get('waste_type', '')
+        preset.severity = request.POST.get('severity', '')
+        preset.save()
+    return redirect('analytics:show_analytics')
+
 def delete_preset(request, preset_id):
     if request.method == "POST" and request.user.is_authenticated:
         preset = get_object_or_404(DashboardPreset, id=preset_id, user=request.user)

@@ -117,8 +117,14 @@
     padding: 0.5rem 1rem;
 }
 
-.preset-list .btn:hover {
+
+.preset-list .delete-btn:hover {
     background-color: rgb(214, 86, 86);
+    color: white;
+}
+
+.preset-list .edit-btn:hover {
+    background-color: var(--green-500);
     color: white;
 }
 
