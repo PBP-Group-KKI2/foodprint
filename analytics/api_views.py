@@ -13,9 +13,13 @@ from analytics.serializers import DashboardPresetSerializer
 from main.models import WasteReport
 
 
-def _count_by(reports, field, labels=None):
-    rows = reports.exclude(**{field: ""}).values(field).annotate(total=Count("id")).order_by("-total")
+def _count_by(reports, field, labels=None, order=None):
+    rows = reports.exclude(**{field: ""}).values(field).annotate(total=Count("id"))
     labels = labels or {}
+    if order is not None:
+        counts = {row[field]: row["total"] for row in rows}
+        return [{"label": labels.get(key, key), "total": counts.get(key, 0)} for key in order]
+    rows = rows.order_by("-total")
     return [{"label": labels.get(row[field], row[field]), "total": row["total"]} for row in rows]
 
 
@@ -33,8 +37,14 @@ def summary(request):
     return Response({
         "total_reports": reports.count(),
         "resolved_reports": reports.filter(status=WasteReport.Status.RESOLVED).count(),
-        "by_waste_type": _count_by(reports, "waste_type", dict(WasteReport.WasteType.choices)),
-        "by_severity": _count_by(reports, "severity", dict(WasteReport.Severity.choices)),
+        "by_waste_type": _count_by(
+            reports, "waste_type", dict(WasteReport.WasteType.choices),
+            order=["FOOD", "PACKAGING", "MIXED", "OTHER"],
+        ),
+        "by_severity": _count_by(
+            reports, "severity", dict(WasteReport.Severity.choices),
+            order=["LOW", "MEDIUM", "HIGH"],
+        ),
         "by_city": _count_by(reports, "city"),
         "by_district": _count_by(reports, "district"),
     })

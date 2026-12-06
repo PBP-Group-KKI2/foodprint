@@ -95,7 +95,7 @@
                                 </a>
                             </div>
 
-                            <div>
+                            <div style="display:flex; gap: 5px;">
                                 <button type="button" class="btn edit-btn"
                                         data-id="{{ preset.id }}"
                                         data-name="{{ preset.name }}"
@@ -106,12 +106,12 @@
                                         onclick="editPreset(this)">
                                     Edit
                                 </button>
-                            </div>
                             
-                            <form action="{% url 'analytics:delete_preset' preset.id %}" method="POST">
-                                {% csrf_token %}
-                                <button type="submit" title="Delete Preset" class="btn delete-btn">Delete</button>
-                            </form>
+                                <form action="{% url 'analytics:delete_preset' preset.id %}" method="POST">
+                                    {% csrf_token %}
+                                    <button type="submit" title="Delete Preset" class="btn delete-btn">Delete</button>
+                                </form>
+                            </div>
                             
                             <hr style="margin: 5px 2px; border: 1px solid var(--ink-soft);;">
                         </li>
@@ -133,29 +133,32 @@
                 </button>
             </header>
 
-            <!-- Summary Cards -->
-            <div class="kpi-row">
-                <div class="kpi-card">Total Reports: {{ waste_reports }}</div>
-                <div class="kpi-card">Resolved: {{ resolved_reports }}</div>
-            </div>
+            <div id="chart-grid">
+                <!-- Left column contents -->
+                <div class="dashboard-col">
+                    <div class="chart-wrapper">
+                        <canvas id="cityChartCanvas"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="districtChartCanvas"></canvas>
+                    </div>
+                </div>
 
-            <!-- Chart Canvases -->
-             <div id="chart-grid">
-                <div class="chart-wrapper">
-                    <!--<h2>Total Waste Report by City</h2>-->
-                    <canvas id="cityChartCanvas"></canvas>
-                </div>
-                <div class="chart-wrapper">
-                    <!--<h2>Total Waste Report by District</h2>-->
-                    <canvas id="districtChartCanvas"></canvas>
-                </div>
-                <div class="chart-wrapper">
-                    <!--<h2>Percentage of Waste by Type</h2>-->
-                    <canvas id="typeChartCanvas"></canvas>
-                </div>
-                <div class="chart-wrapper">
-                    <!--<h2>Serevities of Waste </h2>-->
-                    <canvas id="severityChartCanvas"></canvas>
+                <!-- Right column contents -->
+                <div class="dashboard-col">
+                    <div class="kpi-card">Total Reports: {{ waste_reports }}</div>
+                    <div class="kpi-card">Resolved Reports: {{ resolved_reports }}</div>
+
+                    <div class="chart-wrapper dough-wrapper">
+                        <div class="dough-canvas-box">
+                            <canvas id="typeChartCanvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-wrapper dough-wrapper">
+                        <div class="dough-canvas-box">
+                            <canvas id="severityChartCanvas"></canvas>
+                        </div>
+                    </div>
                 </div>
             </div>
         </main>
@@ -207,6 +210,14 @@
             },
             options: {
                 maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0
+                        }
+                    }
+                },
                 plugins: {
                     title: {
                         display: true,
@@ -232,6 +243,14 @@
             },
             options: {
                 maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0
+                        }
+                    }
+                },
                 plugins: {
                     title: {
                         display: true,
@@ -244,16 +263,27 @@
             }
         });
 
+        const fixedLegendWidthPlugin = {
+            id: 'fixedLegendWidth',
+            beforeInit(chart) {
+                const originalFit = chart.legend.fit;
+                chart.legend.fit = function fit() {
+                    originalFit.bind(chart.legend)();
+                    this.width = 135; 
+                };
+            }
+        };
+
         window.typeChart = new Chart(typeCtx, {
             type: 'doughnut',
             data: {
                 labels: typeLabels,
                 datasets: [{
                     data: typeValues,
-                    backgroundColor: ['#77894A', '#5E6F32', '#4A5A2A']
+                    backgroundColor: ['#77894A', '#D48A3B', '#B85C4B', '#2F5249']
                 }]
             },
-            plugins: [ChartDataLabels],
+            plugins: [ChartDataLabels, fixedLegendWidthPlugin],
             options: {
                 maintainAspectRatio: false,
                 plugins: {
@@ -262,9 +292,19 @@
                         text: 'Percentage of Waste by Type',
                         font: { size: 16 }
                     },
+                    legend: {
+                        position: 'right',
+                        align: 'center',
+                        fullSize: false,
+                        labels: {
+                            boxWidth: 12,
+                            padding: 7,
+                            font: { size: 12 }
+                        }
+                    },
                     datalabels: {
                         color: '#ffffff',
-                        font: { weight: 'bold', size: 14 },
+                        font: { weight: 'bold', size: 9 },
                         formatter: (value, context) => {
                             const dataset = context.chart.data.datasets[0].data;
                             const total = dataset.reduce((acc, current) => acc + current, 0);
@@ -279,16 +319,16 @@
         });
 
         window.severityChart = new Chart(severityCtx, {
-            type: 'pie',
+            type: 'doughnut',
             data: {
                 labels: severityLabels,
                 datasets: [{
                     label: 'Report Severity',
                     data: severityValues,
-                    backgroundColor: ['#77894A', '#5E6F32', '#4A5A2A']
+                    backgroundColor: ['#77894A', '#D49A3A', '#C45B4D']
                 }]
             },
-            plugins: [ChartDataLabels],
+            plugins: [ChartDataLabels, fixedLegendWidthPlugin],
             options: {
                 maintainAspectRatio: false,
                 plugins: {
@@ -297,9 +337,19 @@
                         text: 'Percentage of Waste by Serevity',
                         font: { size: 16 }
                     },
+                    legend: {
+                        position: 'right',
+                        align: 'center',
+                        fullSize: false,
+                        labels: {
+                            boxWidth: 12,
+                            padding: 7,
+                            font: { size: 12 }
+                        }
+                    },
                     datalabels: {
                         color: '#ffffff',
-                        font: { weight: 'bold', size: 14 },
+                        font: { weight: 'bold', size: 9 },
                         formatter: (value, context) => {
                             const dataset = context.chart.data.datasets[0].data;
                             const total = dataset.reduce((acc, current) => acc + current, 0);
