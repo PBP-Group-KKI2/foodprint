@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import (
     api_view, authentication_classes, permission_classes,
 )
@@ -20,8 +20,9 @@ from rewards.views import award_points
 # Reporting & Mapping
 # ============================================================
 
+# Session login for the website's browsable API, token login for the mobile app.
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def report_list(request):
     if request.method in ("GET", "HEAD"):
@@ -39,7 +40,7 @@ def report_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def report_detail(request, report_id):
     report = get_object_or_404(WasteReport.objects.select_related("reporter"), pk=report_id)

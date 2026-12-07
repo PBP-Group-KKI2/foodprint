@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'task_dispatch',
     'analytics',
     'rest_framework',
+    'rest_framework.authtoken',
     'corsheaders',
 ]
 
