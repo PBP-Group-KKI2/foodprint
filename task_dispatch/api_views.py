@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+# Session login for the browsable API, token login for the mobile app.
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import (
     api_view, authentication_classes, permission_classes,
 )
@@ -34,7 +35,7 @@ def _get_manageable_task(request, task_id):
 
 
 @api_view(["GET", "HEAD"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsDispatcher])
 def pending_reports(request):
     reports = (
@@ -47,7 +48,7 @@ def pending_reports(request):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsDispatcher])
 def claim_report(request, report_id):
     report = get_object_or_404(WasteReport, pk=report_id)
@@ -62,7 +63,7 @@ def claim_report(request, report_id):
 
 
 @api_view(["GET", "HEAD"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsDispatcher])
 def my_tasks(request):
     tasks = request.user.collection_tasks.select_related("report__reporter", "official")
@@ -77,7 +78,7 @@ def my_tasks(request):
 
 
 @api_view(["GET", "HEAD", "PATCH"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsDispatcher])
 def task_detail(request, task_id):
     if request.method in SAFE_METHODS:
@@ -99,7 +100,7 @@ def task_detail(request, task_id):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsDispatcher])
 def close_task(request, task_id):
     task = _get_manageable_task(request, task_id)
@@ -114,7 +115,7 @@ def close_task(request, task_id):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsDispatcher])
 def release_task(request, task_id):
     task = _get_manageable_task(request, task_id)
