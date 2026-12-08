@@ -9,6 +9,7 @@ class WasteReportSerializer(serializers.ModelSerializer):
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     reporter = serializers.CharField(source="reporter.username", read_only=True)
     is_owner = serializers.SerializerMethodField()
+    can_manage = serializers.SerializerMethodField()
 
     class Meta:
         model = WasteReport
@@ -18,7 +19,7 @@ class WasteReportSerializer(serializers.ModelSerializer):
             "severity", "severity_label",
             "status", "status_label",
             "latitude", "longitude", "location_name", "city", "district",
-            "reporter", "is_owner", "created_at", "updated_at",
+            "reporter", "is_owner", "can_manage", "created_at", "updated_at",
         ]
         # Status follows the collection task, so reporters can't set it.
         read_only_fields = ["id", "status", "created_at", "updated_at"]
@@ -44,6 +45,14 @@ class WasteReportSerializer(serializers.ModelSerializer):
     def get_is_owner(self, obj):
         request = self.context.get("request")
         return request is not None and obj.is_owned_by(request.user)
+
+    def get_can_manage(self, obj):
+        # Owner or staff: the same rule the edit/delete endpoints enforce.
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return False
+        return obj.is_owned_by(user) or user.is_staff
 
 
 class ProfileSerializer(serializers.ModelSerializer):
