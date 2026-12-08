@@ -76,10 +76,9 @@ def _comment_context(request, article, form=None):
 # Article list, saved list, detail
 # ============================================================
 
-def _render_article_list(request, articles, is_saved_view):
-    filter_form = ArticleFilterForm(request.GET or None)
+def filter_articles(articles, filter_form):
+    """Apply the search and category filters. Returns (articles, is_filtered)."""
     is_filtered = False
-
     if filter_form.is_valid():
         data = filter_form.cleaned_data
         if data["q"]:
@@ -92,8 +91,16 @@ def _render_article_list(request, articles, is_saved_view):
         if data["category"]:
             is_filtered = True
             articles = articles.filter(category=data["category"])
+    return articles, is_filtered
+
+
+def _render_article_list(request, articles, is_saved_view):
+    filter_form = ArticleFilterForm(request.GET or None)
+    articles, is_filtered = filter_articles(articles, filter_form)
 
     page_obj = Paginator(articles, ARTICLES_PER_PAGE).get_page(request.GET.get("page"))
+
+
     context = {
         "filter_form": filter_form if filter_form.is_bound else ArticleFilterForm(),
         "page_obj": page_obj,
@@ -125,12 +132,12 @@ def saved_articles(request):
 @require_GET
 def article_detail(request, pk):
     article = get_object_or_404(_articles_for(request.user), pk=pk)
+    article.views += 1
     context = {
         **_comment_context(request, article),
         "can_manage": article.can_be_managed_by(request.user),
     }
     return render(request, "educational_hub/article_detail.html", context)
-
 
 # ============================================================
 # Create, edit, delete

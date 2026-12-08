@@ -12,14 +12,7 @@ def show_analytics(request):
     if preset_id and preset_id.isdigit() and request.user.is_authenticated:
         try:
             active_preset = DashboardPreset.objects.get(id=preset_id, user=request.user)
-            if active_preset.city:
-                base_qs = base_qs.filter(city=active_preset.city)
-            if active_preset.district:
-                base_qs = base_qs.filter(district=active_preset.district)
-            if active_preset.waste_type:
-                base_qs = base_qs.filter(waste_type=active_preset.waste_type)
-            if active_preset.severity:
-                base_qs = base_qs.filter(severity=active_preset.severity)
+            base_qs = active_preset.apply_to(base_qs)
         except DashboardPreset.DoesNotExist:
             pass
 
@@ -38,16 +31,24 @@ def show_analytics(request):
     district_values = [item['total'] for item in district_qs]
     
     # Query to retrieve waste by type
-    type_qs = base_qs.values('waste_type').annotate(total=Count('id'))
+    type_counts = {
+        item['waste_type']: item['total']
+        for item in base_qs.values('waste_type').annotate(total=Count('id'))
+    }
+    type_order = ['FOOD', 'PACKAGING', 'MIXED', 'OTHER']
     type_choices = dict(WasteReport.WasteType.choices)
-    type_labels = [type_choices.get(item['waste_type'], item['waste_type']) for item in type_qs]
-    type_values = [item['total'] for item in type_qs]
+    type_labels = [type_choices.get(key, key) for key in type_order]
+    type_values = [type_counts.get(key, 0) for key in type_order]
 
     # Query to retrieve serevity
-    severity_qs = base_qs.values('severity').annotate(total=Count('id'))
+    severity_counts = {
+        item['severity']: item['total']
+        for item in base_qs.values('severity').annotate(total=Count('id'))
+    }
+    severity_order = ['LOW', 'MEDIUM', 'HIGH']
     severity_choices = dict(WasteReport.Severity.choices)
-    severity_labels = [severity_choices.get(item['severity'], item['severity']) for item in severity_qs]
-    severity_values = [item['total'] for item in severity_qs]
+    severity_labels = [severity_choices.get(key, key) for key in severity_order]
+    severity_values = [severity_counts.get(key, 0) for key in severity_order]
 
     # Query to retrieve available cities and districts (used for preset)
     available_cities = WasteReport.objects.exclude(city="").values_list('city', flat=True).distinct().order_by('city')
@@ -92,6 +93,19 @@ def save_preset(request):
             waste_type=request.POST.get('waste_type'),
             severity=request.POST.get('severity')
         )
+    return redirect('analytics:show_analytics')
+
+def update_preset(request, preset_id):
+    if request.method == "POST" and request.user.is_authenticated:
+        preset = get_object_or_404(DashboardPreset, id=preset_id, user=request.user)
+        name = request.POST.get('name', '').strip()
+        if name:
+            preset.name = name
+        preset.city = request.POST.get('city', '')
+        preset.district = request.POST.get('district', '')
+        preset.waste_type = request.POST.get('waste_type', '')
+        preset.severity = request.POST.get('severity', '')
+        preset.save()
     return redirect('analytics:show_analytics')
 
 def delete_preset(request, preset_id):
