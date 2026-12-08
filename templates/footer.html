@@ -6,7 +6,7 @@
     <div class="footer__brand">
       <a href="{% url 'main:landing' %}" class="footer__logo-link">
         <span class="navbar__logo" aria-hidden="true">
-          <img src="{% static 'images/logo.svg' %}" alt="">
+          <img src="{% static 'img/logo.svg' %}" alt="">
         </span>
         <span>FoodPrint</span>
       </a>
@@ -17,17 +17,16 @@
       <div class="footer__col">
         <h3 class="footer__heading">Explore</h3>
         <ul>
-          <li><a href="#">Report waste</a></li>
-          <li><a href="#">Waste map</a></li>
-          <li><a href="#">Learn</a></li>
+          <li><a href="{% url 'main:report_map' %}">Reporting &amp; Mapping</a></li>
+          <li><a href="{% url 'education:article_list' %}">Learn</a></li>
         </ul>
       </div>
       <div class="footer__col">
         <h3 class="footer__heading">For partners</h3>
         <ul>
-          <li><a href="#">Task dispatch</a></li>
-          <li><a href="#">Dashboard</a></li>
-          <li><a href="#">Rewards</a></li>
+          <li><a href="{% url 'dispatch:pending_reports' %}">Task dispatch</a></li>
+          <li><a href="{% url 'analytics:show_analytics' %}">Dashboard</a></li>
+          <li><a href="{% url 'main:show_reward' %}">Rewards</a></li> 
         </ul>
       </div>
       <div class="footer__col">

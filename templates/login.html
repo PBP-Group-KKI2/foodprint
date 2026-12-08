@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% if login_required_notice %}
+  <div class="toast" role="status" data-toast>
+    <p class="toast__text">Please log in first to continue. We'll take you right back afterwards.</p>
+    <button type="button" class="toast__close" aria-label="Dismiss notification" data-toast-close>&times;</button>
+  </div>
+{% endif %}
+<section class="login-section">
+    <div class="container">
+        <h1>Login</h1>
+        <form method="post" action="{% url 'main:login' %}" class="project-form">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            {% for field in form %}
+                <div class="form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}
+                        <p class="form-message">{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+            {% for error in form.non_field_errors %}
+                <p class="form-message">{{ error }}</p>
+            {% endfor %}
+            <button type="submit">Login</button>
+        </form>
+        <p>No account yet? <a href="{% url 'main:register' %}" style="color: blue;">Register here.</a></p>
+    </div>
+</section>
+{% endblock %}
