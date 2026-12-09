@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'corsheaders',
+    'drf_spectacular',
 ]
 
 MIDDLEWARE = [
@@ -168,3 +169,33 @@ LOGIN_URL = 'main:login'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# REST API (used by the mobile app)
+REST_FRAMEWORK = {
+    # Swagger UI at /api/docs/ and ReDoc at /api/redoc/ are generated from this.
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    # Every error answer has a "detail" message; see foodprint/api_errors.py.
+    'EXCEPTION_HANDLER': 'foodprint.api_errors.api_exception_handler',
+    # A ceiling against scripts hammering the API. Far above what a person
+    # does in the app; some endpoints have stricter limits of their own.
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': os.getenv('API_RATE_ANON', '300/min'),
+        'user': os.getenv('API_RATE_USER', '1200/min'),
+        'register': '20/hour',
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'FoodPrint API',
+    'DESCRIPTION': (
+        'REST API used by the FoodPrint mobile app. Sign in with '
+        'POST /api/v1/auth/login/, then send "Authorization: Token <token>" '
+        'with every request. Every error answer has a "detail" message.'
+    ),
+    'VERSION': '1.0.1',
+    'SERVE_INCLUDE_SCHEMA': False,
+}

@@ -186,3 +186,43 @@ class ArticleTokenAPITest(APITestCase):
         for _ in range(limit):
             self.assertEqual(self.client.post(self.like_url).status_code, status.HTTP_200_OK)
         self.assertEqual(self.client.post(self.like_url).status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class ArticleListQueryTest(APITestCase):
+    """The list costs the same number of queries for 1 article or 20."""
+
+    def setUp(self):
+        cache.clear()
+        self.reader = User.objects.create_user(username="reader", password="test-password")
+        token, _ = Token.objects.get_or_create(user=self.reader)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        self.url = reverse("education_api:article-list")
+
+    def _add_articles(self, count):
+        from educational_hub.models import Comment, Like
+
+        for i in range(count):
+            author = User.objects.create_user(username=f"writer{Article.objects.count()}", password="x")
+            article = Article.objects.create(
+                author=author, title=f"Guide {Article.objects.count()}", category="BASICS", content=CONTENT,
+            )
+            Like.objects.create(article=article, user=self.reader)
+            Favorite.objects.create(article=article, user=self.reader)
+            Comment.objects.create(article=article, author=author, content="Thanks for this.")
+
+    def _queries_for_list(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(all(a["is_liked"] and a["is_favorited"] for a in response.data))
+        return len(queries)
+
+    def test_query_count_does_not_grow_with_articles(self):
+        self._add_articles(1)
+        one = self._queries_for_list()
+        self._add_articles(19)
+        twenty = self._queries_for_list()
+        self.assertEqual(one, twenty)
