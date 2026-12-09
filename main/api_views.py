@@ -70,7 +70,7 @@ def report_detail(request, report_id):
 # ============================================================
 
 @api_view(["GET", "HEAD", "PATCH"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsAuthenticated])
 def my_profile(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)

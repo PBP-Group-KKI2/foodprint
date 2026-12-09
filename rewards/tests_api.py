@@ -1,6 +1,7 @@
 from django.contrib.auth.models import User
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
 from main.models import CIVIC_THRESHOLD, Profile
@@ -35,3 +36,13 @@ class RewardAPITest(APITestCase):
     def test_wrong_method(self):
         self.client.force_authenticate(user=self.user)
         self.assertEqual(self.client.get(self.toggle_url).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_mobile_token_reads_and_toggles(self):
+        token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["points"], 40)
+        response = self.client.post(self.toggle_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data["show_rank"])
