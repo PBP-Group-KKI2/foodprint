@@ -1,6 +1,7 @@
 from django.contrib.auth.models import User
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
 
 from main.models import POINTS_PER_POST, Profile, WasteReport
@@ -91,6 +92,16 @@ class ProfileAPITest(APITestCase):
         self.assertEqual(response.data["points"], 0)
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "citizen@example.com")
+
+    def test_mobile_token_reads_and_updates(self):
+        token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        response = self.client.patch(self.url, {"email": "mobile@example.com"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "mobile@example.com")
 
     def test_invalid_email(self):
         self.client.force_authenticate(user=self.user)
