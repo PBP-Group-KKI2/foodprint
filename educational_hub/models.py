@@ -28,10 +28,14 @@ class Article(models.Model):
         blank=True,
         help_text="Optional one- or two-sentence preview shown on the article list.",
     )
+
+    
+
     # Plain text only; templates escape it so users can't inject HTML.
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    views = models.IntegerField(default=0)
 
     class Meta:
         ordering = ["-created_at", "-pk"]

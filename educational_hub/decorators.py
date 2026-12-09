@@ -24,23 +24,30 @@ def article_manager_required(view):
     return login_required(wrapper)
 
 
+def is_rate_limited(request, scope, limit, window_seconds):
+    """Count one action for this user (or IP when logged out); True once over `limit`.
+
+    The website views and the mobile API both call this, so they share one budget.
+    """
+    who = request.user.pk if request.user.is_authenticated else request.META.get("REMOTE_ADDR", "anon")
+    key = f"eh-rate-{scope}-{who}"
+    # add() starts the window only once; incr() is atomic on Django's cache backends.
+    cache.add(key, 0, window_seconds)
+    try:
+        count = cache.incr(key)
+    except ValueError:  # the window expired between add() and incr()
+        cache.set(key, 1, window_seconds)
+        count = 1
+    return count > limit
+
+
 def rate_limit(scope, limit, window_seconds):
     """Allow at most `limit` POSTs per user (or IP when logged out) in a rolling window."""
     def decorator(view):
         @wraps(view)
         def wrapper(request, *args, **kwargs):
-            if request.method == "POST":
-                who = request.user.pk if request.user.is_authenticated else request.META.get("REMOTE_ADDR", "anon")
-                key = f"eh-rate-{scope}-{who}"
-                # add() starts the window only once; incr() is atomic on Django's cache backends.
-                cache.add(key, 0, window_seconds)
-                try:
-                    count = cache.incr(key)
-                except ValueError:  # the window expired between add() and incr()
-                    cache.set(key, 1, window_seconds)
-                    count = 1
-                if count > limit:
-                    return _rate_limited(request)
+            if request.method == "POST" and is_rate_limited(request, scope, limit, window_seconds):
+                return _rate_limited(request)
             return view(request, *args, **kwargs)
         return wrapper
     return decorator

@@ -1,4 +1,5 @@
 from django import forms
+from django.utils import timezone
 
 from main.models import WasteReport
 
@@ -63,6 +64,18 @@ class TaskUpdateForm(forms.ModelForm):
                 attrs={"rows": 4, "placeholder": "e.g. Truck B, two crew members, bring gloves"}
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Grey out past days in the browser's date picker.
+        self.fields["scheduled_for"].widget.attrs["min"] = timezone.localdate().isoformat()
+
+    def clean_scheduled_for(self):
+        # The browser's "min" can be bypassed, so check on the server too.
+        scheduled_for = self.cleaned_data["scheduled_for"]
+        if scheduled_for and scheduled_for < timezone.localdate():
+            raise forms.ValidationError("The pickup date can't be in the past.")
+        return scheduled_for
 
 
 class TaskCloseForm(forms.ModelForm):

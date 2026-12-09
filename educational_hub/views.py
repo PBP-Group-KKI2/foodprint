@@ -6,7 +6,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -25,6 +25,8 @@ ARTICLE_RATE_LIMIT = (5, 10 * 60)
 LIKE_RATE_LIMIT = (30, 60)
 COMMENT_RATE_LIMIT = (20, 10 * 60)
 DUPLICATE_COMMENT_WINDOW = timedelta(seconds=60)
+DUPLICATE_COMMENT_MESSAGE = "You just posted this comment."
+COMMENT_COOLDOWN_MESSAGE = f"Please wait {COMMENT_COOLDOWN_SECONDS} seconds between comments."
 
 
 # ============================================================
@@ -54,6 +56,32 @@ def _articles_for(user):
     return articles
 
 
+def is_duplicate_comment(user, article, content):
+    """True if this user posted the same text on this article in the last minute."""
+    return Comment.objects.filter(
+        article=article,
+        author=user,
+        content=content,
+        created_at__gte=timezone.now() - DUPLICATE_COMMENT_WINDOW,
+    ).exists()
+
+
+def start_comment_cooldown(user):
+    """False while the user is still in the cooldown from their last comment."""
+    # cache.add fails if the key already exists, which gives a per-user cooldown.
+    return cache.add(f"eh-comment-cooldown-{user.pk}", True, COMMENT_COOLDOWN_SECONDS)
+
+
+def count_view(article):
+    """Add one view in the database and on the loaded object.
+
+    F() makes the database do the +1, so two readers opening the article at the
+    same moment can't overwrite each other's count.
+    """
+    Article.objects.filter(pk=article.pk).update(views=F("views") + 1)
+    article.views += 1
+
+
 def _login_required_response(request, next_url):
     """HTMX would swap a normal redirect into the page, so it gets HX-Redirect instead."""
     response = redirect_to_login(next_url)
@@ -76,10 +104,9 @@ def _comment_context(request, article, form=None):
 # Article list, saved list, detail
 # ============================================================
 
-def _render_article_list(request, articles, is_saved_view):
-    filter_form = ArticleFilterForm(request.GET or None)
+def filter_articles(articles, filter_form):
+    """Apply the search and category filters. Returns (articles, is_filtered)."""
     is_filtered = False
-
     if filter_form.is_valid():
         data = filter_form.cleaned_data
         if data["q"]:
@@ -92,8 +119,16 @@ def _render_article_list(request, articles, is_saved_view):
         if data["category"]:
             is_filtered = True
             articles = articles.filter(category=data["category"])
+    return articles, is_filtered
+
+
+def _render_article_list(request, articles, is_saved_view):
+    filter_form = ArticleFilterForm(request.GET or None)
+    articles, is_filtered = filter_articles(articles, filter_form)
 
     page_obj = Paginator(articles, ARTICLES_PER_PAGE).get_page(request.GET.get("page"))
+
+
     context = {
         "filter_form": filter_form if filter_form.is_bound else ArticleFilterForm(),
         "page_obj": page_obj,
@@ -125,12 +160,12 @@ def saved_articles(request):
 @require_GET
 def article_detail(request, pk):
     article = get_object_or_404(_articles_for(request.user), pk=pk)
+    count_view(article)
     context = {
         **_comment_context(request, article),
         "can_manage": article.can_be_managed_by(request.user),
     }
     return render(request, "educational_hub/article_detail.html", context)
-
 
 # ============================================================
 # Create, edit, delete
@@ -233,18 +268,10 @@ def comment_create(request, pk):
 
     if form.is_valid():
         content = form.cleaned_data["content"]
-        is_duplicate = Comment.objects.filter(
-            article=article,
-            author=request.user,
-            content=content,
-            created_at__gte=timezone.now() - DUPLICATE_COMMENT_WINDOW,
-        ).exists()
-
-        if is_duplicate:
-            form.add_error(None, "You just posted this comment.")
-        # cache.add fails if the key already exists, which gives a per-user cooldown.
-        elif not cache.add(f"eh-comment-cooldown-{request.user.pk}", True, COMMENT_COOLDOWN_SECONDS):
-            form.add_error(None, f"Please wait {COMMENT_COOLDOWN_SECONDS} seconds between comments.")
+        if is_duplicate_comment(request.user, article, content):
+            form.add_error(None, DUPLICATE_COMMENT_MESSAGE)
+        elif not start_comment_cooldown(request.user):
+            form.add_error(None, COMMENT_COOLDOWN_MESSAGE)
         else:
             comment = form.save(commit=False)
             comment.article = article

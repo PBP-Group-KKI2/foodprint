@@ -46,6 +46,7 @@ class ArticleForm(forms.ModelForm):
         content = self.cleaned_data["content"].strip()
         if len(content) < 50:
             raise forms.ValidationError("Article must be at least 50 characters.")
+
         return content
 
 
