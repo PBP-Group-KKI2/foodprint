@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import (
@@ -38,6 +39,17 @@ def _serialize(request, articles, many=False):
     return ArticleSerializer(articles, many=many, context={"request": request}).data
 
 
+# Shown in the API docs (/api/docs/).
+FILTERS = [
+    OpenApiParameter("q", str, description="Search in the title, summary and text."),
+    OpenApiParameter("category", str, description="BASICS, SORTING, COMPOSTING, REDUCING or COMMUNITY."),
+]
+
+
+@extend_schema(methods=["GET"], parameters=FILTERS, responses=ArticleSerializer(many=True),
+               summary="List articles, newest first")
+@extend_schema(methods=["POST"], request=ArticleSerializer, responses={201: ArticleSerializer},
+               summary="Publish an article")
 @api_view(["GET", "HEAD", "POST"])
 @authentication_classes(AUTHENTICATION)
 @permission_classes([IsAuthenticatedOrReadOnly])
@@ -55,6 +67,8 @@ def article_list(request):
     return Response(_serialize(request, article), status=status.HTTP_201_CREATED)
 
 
+@extend_schema(parameters=FILTERS, responses=ArticleSerializer(many=True),
+               summary="The signed-in user's saved articles")
 @api_view(["GET", "HEAD"])
 @authentication_classes(AUTHENTICATION)
 @permission_classes([IsAuthenticated])
@@ -66,6 +80,11 @@ def saved_article_list(request):
     return Response(_serialize(request, articles, many=True))
 
 
+@extend_schema(methods=["GET"], responses=ArticleSerializer,
+               summary="One article (counts a view)")
+@extend_schema(methods=["PUT", "PATCH"], request=ArticleSerializer, responses=ArticleSerializer,
+               summary="Edit an article (author or staff)")
+@extend_schema(methods=["DELETE"], responses={204: None}, summary="Delete an article (author or staff)")
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
 @authentication_classes(AUTHENTICATION)
 @permission_classes([IsAuthenticatedOrReadOnly])
@@ -104,6 +123,8 @@ def _toggle_reaction(request, article_id, model):
     return Response(_serialize(request, article))
 
 
+@extend_schema(request=None, responses=ArticleSerializer,
+               summary="Like or un-like; answers with the updated article")
 @api_view(["POST"])
 @authentication_classes(AUTHENTICATION)
 @permission_classes([IsAuthenticated])
@@ -111,6 +132,8 @@ def article_like(request, article_id):
     return _toggle_reaction(request, article_id, Like)
 
 
+@extend_schema(request=None, responses=ArticleSerializer,
+               summary="Save or un-save; answers with the updated article")
 @api_view(["POST"])
 @authentication_classes(AUTHENTICATION)
 @permission_classes([IsAuthenticated])
@@ -118,6 +141,9 @@ def article_favorite(request, article_id):
     return _toggle_reaction(request, article_id, Favorite)
 
 
+@extend_schema(methods=["GET"], responses=CommentSerializer(many=True), summary="An article's comments")
+@extend_schema(methods=["POST"], request=CommentSerializer, responses={201: CommentSerializer},
+               summary="Post a comment (30 s cooldown)")
 @api_view(["GET", "HEAD", "POST"])
 @authentication_classes(AUTHENTICATION)
 @permission_classes([IsAuthenticatedOrReadOnly])

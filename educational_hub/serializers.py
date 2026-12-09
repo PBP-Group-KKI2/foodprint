@@ -50,26 +50,26 @@ class ArticleSerializer(serializers.ModelSerializer):
 
     # Counts and the user's like/save state come from the annotations in
     # views._articles_for; a freshly created article doesn't have them yet.
-    def get_like_count(self, obj):
+    def get_like_count(self, obj) -> int:
         return obj.like_count if hasattr(obj, "like_count") else obj.likes.count()
 
-    def get_favorite_count(self, obj):
+    def get_favorite_count(self, obj) -> int:
         return obj.favorite_count if hasattr(obj, "favorite_count") else obj.favorites.count()
 
-    def get_comment_count(self, obj):
+    def get_comment_count(self, obj) -> int:
         return obj.comment_count if hasattr(obj, "comment_count") else obj.comments.count()
 
     def _user(self):
         request = self.context.get("request")
         return request.user if request else None
 
-    def get_is_liked(self, obj):
+    def get_is_liked(self, obj) -> bool:
         user = self._user()
         if user is None or not user.is_authenticated:
             return False
         return obj.is_liked if hasattr(obj, "is_liked") else obj.likes.filter(user=user).exists()
 
-    def get_is_favorited(self, obj):
+    def get_is_favorited(self, obj) -> bool:
         user = self._user()
         if user is None or not user.is_authenticated:
             return False
@@ -77,7 +77,7 @@ class ArticleSerializer(serializers.ModelSerializer):
             return obj.is_favorited
         return obj.favorites.filter(user=user).exists()
 
-    def get_can_manage(self, obj):
+    def get_can_manage(self, obj) -> bool:
         user = self._user()
         return user is not None and obj.can_be_managed_by(user)
 
