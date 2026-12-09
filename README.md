@@ -159,8 +159,6 @@ How I used AI:
 - Asking for explanations of Flutter and Django concepts I was not yet familiar with.
 - Generating drafts for some parts of the module, which I then reworked to fit my design.
 - Understanding error messages and finding possible fixes while debugging.
-
-AI helped me learn faster and speed up development. It did not replace my own understanding of the code I submitted.
 ---
 
 ## Project Details
