@@ -142,8 +142,25 @@ Those are several problems where I use AI assistance to help me solve it.
 
 ### Other modules
 - **Profile (Dihya Fauzan Haryadi):** _to be completed_
-- **Task Dispatch System (Sorush Baghertash):** _to be completed_
 
+### AI Disclosure — Task Dispatch System and Development Assistance
+**Tool:** Claude (Anthropic), including Claude Code in VS Code.
+
+I designed and built the Task Dispatch System module myself and used Claude as a supporting tool along the way.
+
+What I did myself:
+- Designed the module: which roles can view, claim, update, and close tasks, and how a task moves from pending to closed.
+- Planned the structure of the screens, models, and the connection between the mobile app and the Django backend.
+- Wrote and changed large parts of the implementation myself, and reviewed, adapted, and integrated every piece of AI-suggested code before it went into the project.
+- Tested all features manually and fixed the remaining bugs before each PR.
+- Handled merging and coordinated changes with my teammates.
+
+How I used AI:
+- Asking for explanations of Flutter and Django concepts I was not yet familiar with.
+- Generating drafts for some parts of the module, which I then reworked to fit my design.
+- Understanding error messages and finding possible fixes while debugging.
+
+AI helped me learn faster and speed up development. It did not replace my own understanding of the code I submitted.
 ---
 
 ## Project Details
