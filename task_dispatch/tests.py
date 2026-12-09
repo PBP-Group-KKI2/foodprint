@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import timedelta
 
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from main.models import Profile, WasteReport
 
@@ -152,16 +153,48 @@ class TaskDispatchTests(TestCase):
     def test_update_task(self):
         task = CollectionTask.claim(self.report, self.official)
         self.login(self.official)
+        pickup = timezone.localdate() + timedelta(days=2)
         res = self.client.post(self.task_url("task_update", task), {
             "status": "IN_PROGRESS",
-            "scheduled_for": "2026-11-02",
+            "scheduled_for": pickup.isoformat(),
             "notes": "Truck B",
         })
         self.assertRedirects(res, task.get_absolute_url())
         task.refresh_from_db()
         self.assertEqual(task.status, CollectionTask.Status.IN_PROGRESS)
-        self.assertEqual(task.scheduled_for, date(2026, 11, 2))
+        self.assertEqual(task.scheduled_for, pickup)
         self.assertEqual(task.notes, "Truck B")
+
+    def test_pickup_date_can_be_today(self):
+        task = CollectionTask.claim(self.report, self.official)
+        self.login(self.official)
+        today = timezone.localdate()
+        res = self.client.post(self.task_url("task_update", task), {
+            "status": "CLAIMED",
+            "scheduled_for": today.isoformat(),
+        })
+        self.assertRedirects(res, task.get_absolute_url())
+        task.refresh_from_db()
+        self.assertEqual(task.scheduled_for, today)
+
+    def test_pickup_date_cannot_be_in_the_past(self):
+        task = CollectionTask.claim(self.report, self.official)
+        self.login(self.official)
+        yesterday = timezone.localdate() - timedelta(days=1)
+        res = self.client.post(self.task_url("task_update", task), {
+            "status": "CLAIMED",
+            "scheduled_for": yesterday.isoformat(),
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "The pickup date can&#x27;t be in the past.")
+        task.refresh_from_db()
+        self.assertIsNone(task.scheduled_for)
+
+    def test_date_picker_starts_today(self):
+        task = CollectionTask.claim(self.report, self.official)
+        self.login(self.official)
+        res = self.client.get(self.task_url("task_update", task))
+        self.assertContains(res, f'min="{timezone.localdate().isoformat()}"')
 
     def test_update_cannot_close_task(self):
         task = CollectionTask.claim(self.report, self.official)

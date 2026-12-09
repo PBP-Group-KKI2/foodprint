@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import User
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -62,6 +65,20 @@ class TaskAPITest(APITestCase):
         self.assertEqual(self.report.status, WasteReport.Status.RESOLVED)
         self.assertEqual(self.client.post(close_url, {"closing_note": "Again please"}, format="json").status_code, 409)
 
+    def test_pickup_date_today_or_later(self):
+        task_id = self._claim(self.official).data["id"]
+        detail_url = reverse("dispatch_api:task-detail", args=[task_id])
+        today = timezone.localdate()
+
+        yesterday = (today - timedelta(days=1)).isoformat()
+        response = self.client.patch(detail_url, {"scheduled_for": yesterday}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("scheduled_for", response.data)
+
+        response = self.client.patch(detail_url, {"scheduled_for": today.isoformat()}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["scheduled_for"], today.isoformat())
+
     def test_release(self):
         task_id = self._claim(self.official).data["id"]
         response = self.client.post(reverse("dispatch_api:task-release", args=[task_id]))
@@ -69,3 +86,62 @@ class TaskAPITest(APITestCase):
         self.assertFalse(CollectionTask.objects.exists())
         self.report.refresh_from_db()
         self.assertEqual(self.report.status, WasteReport.Status.REPORTED)
+
+
+class TaskTokenAPITest(APITestCase):
+    """The mobile app signs in with a token instead of the session cookie."""
+
+    def setUp(self):
+        self.official = User.objects.create_user(username="official", password="test-password")
+        self.citizen = User.objects.create_user(username="citizen", password="test-password")
+        Profile.objects.create(user=self.official, role="OFFICIAL")
+        Profile.objects.create(user=self.citizen, role="USERS")
+        self.report = WasteReport.objects.create(
+            reporter=self.citizen, title="Pile of fruit peels", latitude=0, longitude=0,
+        )
+
+    def _login(self, username):
+        response = self.client.post(
+            reverse("main_api:login"), {"username": username, "password": "test-password"}, format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data
+
+    def test_login_says_who_can_dispatch(self):
+        self.assertTrue(self._login("official")["is_dispatcher"])
+        self.assertFalse(self._login("citizen")["is_dispatcher"])
+
+    def test_official_works_on_a_task_with_a_token(self):
+        token = self._login("official")["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+
+        pending = self.client.get(reverse("dispatch_api:pending-reports"))
+        self.assertEqual([r["id"] for r in pending.data], [self.report.pk])
+
+        claimed = self.client.post(reverse("dispatch_api:claim-report", args=[self.report.pk]))
+        self.assertEqual(claimed.status_code, status.HTTP_201_CREATED)
+        task_id = claimed.data["id"]
+
+        pickup = (timezone.localdate() + timedelta(days=1)).isoformat()
+        updated = self.client.patch(
+            reverse("dispatch_api:task-detail", args=[task_id]),
+            {"status": "IN_PROGRESS", "scheduled_for": pickup}, format="json",
+        )
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(self.client.get(reverse("dispatch_api:task-list")).data), 1)
+
+        closed = self.client.post(
+            reverse("dispatch_api:task-close", args=[task_id]), {"closing_note": "Collected 3 bags"}, format="json",
+        )
+        self.assertEqual(closed.data["status"], "CLOSED")
+
+    def test_citizen_token_is_rejected(self):
+        token = self._login("citizen")["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        self.assertEqual(self.client.get(reverse("dispatch_api:pending-reports")).status_code, 403)
+
+    def test_bad_token_is_rejected(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Token not-a-real-token")
+        response = self.client.get(reverse("dispatch_api:task-list"))
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("token", response.data["detail"].lower())

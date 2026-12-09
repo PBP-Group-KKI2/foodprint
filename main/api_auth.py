@@ -8,6 +8,8 @@ from rest_framework.decorators import (
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from task_dispatch.models import is_dispatcher
+
 
 # ============================================================
 # Mobile app sign-in (token based)
@@ -40,6 +42,8 @@ def api_login(request):
         "token": token.key,
         "username": user.username,
         "is_staff": user.is_staff,
+        # Lets the app show Task Dispatch only to officials and staff.
+        "is_dispatcher": is_dispatcher(user),
     })
 
 

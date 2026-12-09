@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from main.serializers import WasteReportSerializer
@@ -25,6 +26,12 @@ class CollectionTaskSerializer(serializers.ModelSerializer):
             "claimed_at", "updated_at", "closed_at",
         ]
         read_only_fields = ["id", "closing_note", "claimed_at", "updated_at", "closed_at"]
+
+    def validate_scheduled_for(self, value):
+        # Same rule as TaskUpdateForm: pickup can be today or later, never in the past.
+        if value and value < timezone.localdate():
+            raise serializers.ValidationError("The pickup date can't be in the past.")
+        return value
 
 
 class TaskCloseSerializer(serializers.Serializer):
