@@ -1,7 +1,7 @@
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import (
     api_view, authentication_classes, permission_classes,
 )
@@ -24,7 +24,7 @@ def _count_by(reports, field, labels=None, order=None):
 
 
 @api_view(["GET", "HEAD"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([AllowAny])
 def summary(request):
     reports = WasteReport.objects.all()
@@ -33,7 +33,16 @@ def summary(request):
     if preset_id.isdigit() and request.user.is_authenticated:
         preset = get_object_or_404(DashboardPreset, pk=preset_id, user=request.user)
         reports = preset.apply_to(reports)
-
+    else:
+        if city := request.query_params.get("city", "").strip():
+            reports = reports.filter(city__iexact=city)
+        if district := request.query_params.get("district", "").strip():
+            reports = reports.filter(district__iexact=district)
+        if waste_type := request.query_params.get("waste_type", "").strip():
+            reports = reports.filter(waste_type=waste_type)
+        if severity := request.query_params.get("severity", "").strip():
+            reports = reports.filter(severity=severity)
+        
     return Response({
         "total_reports": reports.count(),
         "resolved_reports": reports.filter(status=WasteReport.Status.RESOLVED).count(),
@@ -51,7 +60,7 @@ def summary(request):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsAuthenticated])
 def preset_list(request):
     if request.method in ("GET", "HEAD"):
@@ -65,7 +74,7 @@ def preset_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([SessionAuthentication, TokenAuthentication])
 @permission_classes([IsAuthenticated])
 def preset_detail(request, preset_id):
     # Other users' presets answer 404, like delete_preset on the website.
